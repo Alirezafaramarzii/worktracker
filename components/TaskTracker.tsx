@@ -185,7 +185,11 @@ export default function TaskTracker() {
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<Task>[];
         const normalized: Task[] = parsed.map((t) => ({
-          id: t.id ?? (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : String(Math.random())),
+          id:
+            t.id ??
+            (typeof crypto !== "undefined" && crypto.randomUUID
+              ? crypto.randomUUID()
+              : String(Math.random())),
           title: t.title ?? "",
           date: t.date ?? todayISO(),
           startTime: t.startTime ?? "09:00",
@@ -355,7 +359,13 @@ export default function TaskTracker() {
 
   function downloadWorkbook(rows: Record<string, string>[], filename: string) {
     const sheet = XLSX.utils.json_to_sheet(rows);
-    sheet["!cols"] = [{ wch: 28 }, { wch: 20 }, { wch: 18 }, { wch: 18 }, { wch: 16 }];
+    sheet["!cols"] = [
+      { wch: 28 },
+      { wch: 20 },
+      { wch: 18 },
+      { wch: 18 },
+      { wch: 16 },
+    ];
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, sheet, "تسک‌ها");
     XLSX.writeFile(workbook, filename);
@@ -531,7 +541,8 @@ export default function TaskTracker() {
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
                   dir="ltr"
-                  className="w-full bg-neutral-800/80 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-center outline-none focus:border-violet-500 transition [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-70"
+                  // className="w-full bg-neutral-800/80 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-center outline-none focus:border-violet-500 transition [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-70"
+                  className="w-full bg-neutral-800/80 border border-neutral-700 rounded-lg px-2 py-2 text-sm text-center outline-none focus:border-violet-500 transition [color-scheme:dark] appearance-none"
                 />
               </div>
 
@@ -545,7 +556,8 @@ export default function TaskTracker() {
                     value={startTime}
                     onChange={(e) => setStartTime(e.target.value)}
                     dir="ltr"
-                    className="w-full bg-neutral-800/80 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-center outline-none focus:border-violet-500 transition [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-70"
+                    // className="w-full bg-neutral-800/80 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-center outline-none focus:border-violet-500 transition [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-70"
+                    className="w-full bg-neutral-800/80 border border-neutral-700 rounded-lg px-1 py-2 text-sm text-center outline-none focus:border-violet-500 transition [color-scheme:dark] appearance-none"
                   />
                 </div>
                 <div>
@@ -557,7 +569,8 @@ export default function TaskTracker() {
                     value={endTime}
                     onChange={(e) => setEndTime(e.target.value)}
                     dir="ltr"
-                    className="w-full bg-neutral-800/80 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-center outline-none focus:border-violet-500 transition [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-70"
+                    // className="w-full bg-neutral-800/80 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-center outline-none focus:border-violet-500 transition [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-70"
+                    className="w-full bg-neutral-800/80 border border-neutral-700 rounded-lg px-1 py-2 text-sm text-center outline-none focus:border-violet-500 transition [color-scheme:dark] appearance-none"
                   />
                 </div>
               </div>
@@ -639,7 +652,10 @@ export default function TaskTracker() {
                         <input
                           value={editDraft.title}
                           onChange={(e) =>
-                            setEditDraft((d) => ({ ...d, title: e.target.value }))
+                            setEditDraft((d) => ({
+                              ...d,
+                              title: e.target.value,
+                            }))
                           }
                           className="w-full bg-neutral-900/80 border border-neutral-700 rounded-lg px-3 py-2 text-sm outline-none focus:border-violet-500 transition"
                         />
@@ -653,7 +669,10 @@ export default function TaskTracker() {
                             type="date"
                             value={editDraft.date}
                             onChange={(e) =>
-                              setEditDraft((d) => ({ ...d, date: e.target.value }))
+                              setEditDraft((d) => ({
+                                ...d,
+                                date: e.target.value,
+                              }))
                             }
                             dir="ltr"
                             className="w-full bg-neutral-900/80 border border-neutral-700 rounded-lg px-2 py-1.5 text-xs text-center outline-none focus:border-violet-500 transition [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-70"
@@ -667,7 +686,10 @@ export default function TaskTracker() {
                             type="time"
                             value={editDraft.startTime}
                             onChange={(e) =>
-                              setEditDraft((d) => ({ ...d, startTime: e.target.value }))
+                              setEditDraft((d) => ({
+                                ...d,
+                                startTime: e.target.value,
+                              }))
                             }
                             dir="ltr"
                             className="w-full bg-neutral-900/80 border border-neutral-700 rounded-lg px-2 py-1.5 text-xs text-center outline-none focus:border-violet-500 transition [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-70"
@@ -681,7 +703,10 @@ export default function TaskTracker() {
                             type="time"
                             value={editDraft.endTime}
                             onChange={(e) =>
-                              setEditDraft((d) => ({ ...d, endTime: e.target.value }))
+                              setEditDraft((d) => ({
+                                ...d,
+                                endTime: e.target.value,
+                              }))
                             }
                             dir="ltr"
                             className="w-full bg-neutral-900/80 border border-neutral-700 rounded-lg px-2 py-1.5 text-xs text-center outline-none focus:border-violet-500 transition [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-70"
@@ -689,7 +714,9 @@ export default function TaskTracker() {
                         </div>
                       </div>
 
-                      {editError && <p className="text-xs text-red-400">{editError}</p>}
+                      {editError && (
+                        <p className="text-xs text-red-400">{editError}</p>
+                      )}
 
                       <div className="flex items-center gap-2 pt-1">
                         <button
@@ -720,14 +747,19 @@ export default function TaskTracker() {
                           className="mt-1 w-4 h-4 rounded accent-violet-500 shrink-0 cursor-pointer"
                         />
                         <div className="min-w-0 flex-1">
-                          <p className="font-medium text-sm break-words">{t.title}</p>
+                          <p className="font-medium text-sm break-words">
+                            {t.title}
+                          </p>
                           <p className="text-xs text-neutral-400 mt-0.5 break-words">
                             {t.date} · {t.startTime} تا {t.endTime} ·{" "}
                             {formatDuration(
                               durationMinutes(t.startTime, t.endTime),
                             )}
                             {!t.done && (
-                              <span className="text-amber-400"> · انجام نشده</span>
+                              <span className="text-amber-400">
+                                {" "}
+                                · انجام نشده
+                              </span>
                             )}
                           </p>
                         </div>
@@ -739,7 +771,17 @@ export default function TaskTracker() {
                           aria-label="ویرایش"
                           className="text-violet-400 hover:text-violet-300 p-1.5 rounded-md hover:bg-violet-500/10 transition"
                         >
-                          <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="15"
+                            height="15"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
                             <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
                             <path d="m15 5 4 4" />
                           </svg>
@@ -750,7 +792,17 @@ export default function TaskTracker() {
                           aria-label="حذف"
                           className="text-red-400 hover:text-red-300 p-1.5 rounded-md hover:bg-red-500/10 transition"
                         >
-                          <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="15"
+                            height="15"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
                             <path d="M3 6h18" />
                             <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
                             <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
@@ -856,4 +908,3 @@ export default function TaskTracker() {
     </div>
   );
 }
-
