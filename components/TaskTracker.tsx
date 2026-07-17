@@ -9,6 +9,7 @@ type Task = {
   date: string; // YYYY-MM-DD
   startTime: string; // HH:mm
   endTime: string; // HH:mm
+  done: boolean;
 };
 
 type EditDraft = {
@@ -25,6 +26,14 @@ const COL_TITLE = "عنوان تسک";
 const COL_DATE = "تاریخ (YYYY-MM-DD)";
 const COL_START = "ساعت شروع (HH:mm)";
 const COL_END = "ساعت پایان (HH:mm)";
+const COL_STATUS = "وضعیت";
+
+// جدیدترین تسک (بر اساس تاریخ و ساعت شروع) اول لیست قرار می‌گیره
+function sortTasksDesc(list: Task[]) {
+  return [...list].sort((a, b) =>
+    (b.date + b.startTime).localeCompare(a.date + a.startTime),
+  );
+}
 
 function toMinutes(time: string) {
   const [h, m] = time.split(":").map(Number);
@@ -126,6 +135,22 @@ function parseExcelTimeCell(raw: unknown): string | null {
   return null;
 }
 
+// یک مقدار خام سلول اکسل رو به وضعیت انجام/عدم‌انجام تبدیل می‌کنه؛ اگر خالی بود پیش‌فرض انجام‌شده در نظر گرفته می‌شه
+function parseExcelStatusCell(raw: unknown): boolean {
+  if (raw === undefined || raw === null || raw === "") return true;
+  if (typeof raw === "boolean") return raw;
+  if (typeof raw === "number") return raw !== 0;
+  if (typeof raw === "string") {
+    const s = raw.trim();
+    if (s.includes("نشده")) return false;
+    if (s.includes("شده")) return true;
+    const lower = s.toLowerCase();
+    if (["false", "no", "0", "خیر"].includes(lower)) return false;
+    if (["true", "yes", "1", "بله"].includes(lower)) return true;
+  }
+  return true;
+}
+
 export default function TaskTracker() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [hydrated, setHydrated] = useState(false);
@@ -134,6 +159,7 @@ export default function TaskTracker() {
   const [date, setDate] = useState(todayISO);
   const [startTime, setStartTime] = useState("09:00");
   const [endTime, setEndTime] = useState("17:00");
+  const [done, setDone] = useState(true);
   const [monthKey, setMonthKey] = useState(currentMonthKey);
   const [error, setError] = useState("");
   const [importMessage, setImportMessage] = useState<{
@@ -156,7 +182,18 @@ export default function TaskTracker() {
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) setTasks(JSON.parse(raw));
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<Task>[];
+        const normalized: Task[] = parsed.map((t) => ({
+          id: t.id ?? (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : String(Math.random())),
+          title: t.title ?? "",
+          date: t.date ?? todayISO(),
+          startTime: t.startTime ?? "09:00",
+          endTime: t.endTime ?? "17:00",
+          done: t.done ?? true,
+        }));
+        setTasks(normalized);
+      }
     } catch {
       // اگر داده خراب بود، نادیده می‌گیریم و از صفر شروع می‌کنیم
     }
@@ -192,13 +229,11 @@ export default function TaskTracker() {
       date,
       startTime,
       endTime,
+      done,
     };
-    setTasks((prev) =>
-      [...prev, newTask].sort((a, b) =>
-        (a.date + a.startTime).localeCompare(b.date + b.startTime),
-      ),
-    );
+    setTasks((prev) => sortTasksDesc([...prev, newTask]));
     setTitle("");
+    setDone(true);
   }
 
   function removeTask(id: string) {
@@ -207,6 +242,12 @@ export default function TaskTracker() {
       setEditingId(null);
       setEditError("");
     }
+  }
+
+  function toggleDone(id: string) {
+    setTasks((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),
+    );
   }
 
   function startEdit(t: Task) {
@@ -239,8 +280,8 @@ export default function TaskTracker() {
       return;
     }
     setTasks((prev) =>
-      prev
-        .map((t) =>
+      sortTasksDesc(
+        prev.map((t) =>
           t.id === editingId
             ? {
                 ...t,
@@ -250,8 +291,8 @@ export default function TaskTracker() {
                 endTime: editDraft.endTime,
               }
             : t,
-        )
-        .sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime)),
+        ),
+      ),
     );
     setEditingId(null);
     setEditError("");
@@ -264,30 +305,23 @@ export default function TaskTracker() {
   }, [tasks, monthKey]);
 
   const monthTasks = useMemo(
-    () =>
-      tasks
-        .filter((t) => t.date.startsWith(monthKey))
-        .sort((a, b) =>
-          (a.date + a.startTime).localeCompare(b.date + b.startTime),
-        ),
+    () => sortTasksDesc(tasks.filter((t) => t.date.startsWith(monthKey))),
     [tasks, monthKey],
   );
 
   const monthTotalMinutes = useMemo(
     () =>
-      monthTasks.reduce(
-        (sum, t) => sum + durationMinutes(t.startTime, t.endTime),
-        0,
-      ),
+      monthTasks
+        .filter((t) => t.done)
+        .reduce((sum, t) => sum + durationMinutes(t.startTime, t.endTime), 0),
     [monthTasks],
   );
 
   const allTimeTotalMinutes = useMemo(
     () =>
-      tasks.reduce(
-        (sum, t) => sum + durationMinutes(t.startTime, t.endTime),
-        0,
-      ),
+      tasks
+        .filter((t) => t.done)
+        .reduce((sum, t) => sum + durationMinutes(t.startTime, t.endTime), 0),
     [tasks],
   );
 
@@ -315,12 +349,13 @@ export default function TaskTracker() {
       [COL_DATE]: t.date,
       [COL_START]: t.startTime,
       [COL_END]: t.endTime,
+      [COL_STATUS]: t.done ? "انجام شده" : "انجام نشده",
     }));
   }
 
   function downloadWorkbook(rows: Record<string, string>[], filename: string) {
     const sheet = XLSX.utils.json_to_sheet(rows);
-    sheet["!cols"] = [{ wch: 28 }, { wch: 20 }, { wch: 18 }, { wch: 18 }];
+    sheet["!cols"] = [{ wch: 28 }, { wch: 20 }, { wch: 18 }, { wch: 18 }, { wch: 16 }];
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, sheet, "تسک‌ها");
     XLSX.writeFile(workbook, filename);
@@ -344,6 +379,7 @@ export default function TaskTracker() {
           [COL_DATE]: "2026-06-05",
           [COL_START]: "09:00",
           [COL_END]: "13:30",
+          [COL_STATUS]: "انجام شده",
         },
       ],
       "قالب-ثبت-تسک.xlsx",
@@ -383,6 +419,7 @@ export default function TaskTracker() {
         const dateVal = parseExcelDateCell(rawDate);
         const startVal = parseExcelTimeCell(rawStart);
         const endVal = parseExcelTimeCell(rawEnd);
+        const doneVal = parseExcelStatusCell(row[COL_STATUS]);
 
         if (!titleVal || !dateVal || !startVal || !endVal) {
           invalidCount++;
@@ -398,6 +435,7 @@ export default function TaskTracker() {
           date: dateVal,
           startTime: startVal,
           endTime: endVal,
+          done: doneVal,
         });
       }
 
@@ -419,9 +457,7 @@ export default function TaskTracker() {
               `${t.date}|${t.startTime}|${t.endTime}|${t.title}`,
             ),
         );
-        const merged = [...prev, ...newOnes].sort((a, b) =>
-          (a.date + a.startTime).localeCompare(b.date + b.startTime),
-        );
+        const merged = sortTasksDesc([...prev, ...newOnes]);
         setImportMessage({
           type: "success",
           text: `${newOnes.length} تسک اضافه شد${newOnes.length < imported.length ? ` (${imported.length - newOnes.length} مورد تکراری بود)` : ""}${invalidCount > 0 ? ` · ${invalidCount} ردیف نامعتبر رد شد` : ""}`,
@@ -456,7 +492,7 @@ export default function TaskTracker() {
       <div className="relative z-10 max-w-6xl mx-auto px-4 py-12 space-y-10">
         <header className="text-center space-y-2">
           <span className="inline-flex items-center gap-2 text-xs px-3 py-1 rounded-full border border-violet-500/30 bg-violet-500/10 text-violet-300">
-            ذخیره‌سازی محلی
+            ذخیره‌سازی محلی · بدون بک‌اند
           </span>
           <h1 className="text-3xl md:text-4xl font-bold bg-gradient-to-l from-violet-400 via-blue-400 to-cyan-300 bg-clip-text text-transparent pb-1">
             ثبت تسک‌های روزانه
@@ -494,7 +530,8 @@ export default function TaskTracker() {
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="w-full bg-neutral-800/80 border border-neutral-700 rounded-lg px-3 py-2 text-sm outline-none focus:border-violet-500 transition [color-scheme:dark]"
+                  dir="ltr"
+                  className="w-full bg-neutral-800/80 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-center outline-none focus:border-violet-500 transition [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-70"
                 />
               </div>
 
@@ -507,7 +544,8 @@ export default function TaskTracker() {
                     type="time"
                     value={startTime}
                     onChange={(e) => setStartTime(e.target.value)}
-                    className="w-full bg-neutral-800/80 border border-neutral-700 rounded-lg px-3 py-2 text-sm outline-none focus:border-violet-500 transition [color-scheme:dark]"
+                    dir="ltr"
+                    className="w-full bg-neutral-800/80 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-center outline-none focus:border-violet-500 transition [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-70"
                   />
                 </div>
                 <div>
@@ -518,10 +556,21 @@ export default function TaskTracker() {
                     type="time"
                     value={endTime}
                     onChange={(e) => setEndTime(e.target.value)}
-                    className="w-full bg-neutral-800/80 border border-neutral-700 rounded-lg px-3 py-2 text-sm outline-none focus:border-violet-500 transition [color-scheme:dark]"
+                    dir="ltr"
+                    className="w-full bg-neutral-800/80 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-center outline-none focus:border-violet-500 transition [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-70"
                   />
                 </div>
               </div>
+
+              <label className="flex items-center gap-2 text-xs text-neutral-300 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={done}
+                  onChange={(e) => setDone(e.target.checked)}
+                  className="w-4 h-4 rounded accent-violet-500"
+                />
+                این تسک انجام شده
+              </label>
 
               {error && <p className="text-xs text-red-400">{error}</p>}
 
@@ -606,7 +655,8 @@ export default function TaskTracker() {
                             onChange={(e) =>
                               setEditDraft((d) => ({ ...d, date: e.target.value }))
                             }
-                            className="w-full bg-neutral-900/80 border border-neutral-700 rounded-lg px-2 py-1.5 text-xs outline-none focus:border-violet-500 transition [color-scheme:dark]"
+                            dir="ltr"
+                            className="w-full bg-neutral-900/80 border border-neutral-700 rounded-lg px-2 py-1.5 text-xs text-center outline-none focus:border-violet-500 transition [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-70"
                           />
                         </div>
                         <div>
@@ -619,7 +669,8 @@ export default function TaskTracker() {
                             onChange={(e) =>
                               setEditDraft((d) => ({ ...d, startTime: e.target.value }))
                             }
-                            className="w-full bg-neutral-900/80 border border-neutral-700 rounded-lg px-2 py-1.5 text-xs outline-none focus:border-violet-500 transition [color-scheme:dark]"
+                            dir="ltr"
+                            className="w-full bg-neutral-900/80 border border-neutral-700 rounded-lg px-2 py-1.5 text-xs text-center outline-none focus:border-violet-500 transition [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-70"
                           />
                         </div>
                         <div>
@@ -632,7 +683,8 @@ export default function TaskTracker() {
                             onChange={(e) =>
                               setEditDraft((d) => ({ ...d, endTime: e.target.value }))
                             }
-                            className="w-full bg-neutral-900/80 border border-neutral-700 rounded-lg px-2 py-1.5 text-xs outline-none focus:border-violet-500 transition [color-scheme:dark]"
+                            dir="ltr"
+                            className="w-full bg-neutral-900/80 border border-neutral-700 rounded-lg px-2 py-1.5 text-xs text-center outline-none focus:border-violet-500 transition [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-70"
                           />
                         </div>
                       </div>
@@ -657,29 +709,54 @@ export default function TaskTracker() {
                   ) : (
                     <li
                       key={t.id}
-                      className="flex items-start justify-between gap-3 bg-neutral-800/50 border border-neutral-800 rounded-lg px-4 py-3"
+                      className={`flex items-start justify-between gap-3 bg-neutral-800/50 border border-neutral-800 rounded-lg px-4 py-3 ${!t.done ? "opacity-60" : ""}`}
                     >
-                      <div className="min-w-0 flex-1">
-                        <p className="font-medium text-sm break-words">{t.title}</p>
-                        <p className="text-xs text-neutral-400 mt-0.5 break-words">
-                          {t.date} · {t.startTime} تا {t.endTime} ·{" "}
-                          {formatDuration(
-                            durationMinutes(t.startTime, t.endTime),
-                          )}
-                        </p>
+                      <div className="flex items-start gap-3 min-w-0 flex-1">
+                        <input
+                          type="checkbox"
+                          checked={t.done}
+                          onChange={() => toggleDone(t.id)}
+                          title="انجام شده"
+                          className="mt-1 w-4 h-4 rounded accent-violet-500 shrink-0 cursor-pointer"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="font-medium text-sm break-words">{t.title}</p>
+                          <p className="text-xs text-neutral-400 mt-0.5 break-words">
+                            {t.date} · {t.startTime} تا {t.endTime} ·{" "}
+                            {formatDuration(
+                              durationMinutes(t.startTime, t.endTime),
+                            )}
+                            {!t.done && (
+                              <span className="text-amber-400"> · انجام نشده</span>
+                            )}
+                          </p>
+                        </div>
                       </div>
                       <div className="shrink-0 flex items-center gap-1">
                         <button
                           onClick={() => startEdit(t)}
-                          className="text-violet-400 hover:text-violet-300 text-xs px-2 py-1 rounded-md hover:bg-violet-500/10 transition"
+                          title="ویرایش"
+                          aria-label="ویرایش"
+                          className="text-violet-400 hover:text-violet-300 p-1.5 rounded-md hover:bg-violet-500/10 transition"
                         >
-                          ویرایش
+                          <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                            <path d="m15 5 4 4" />
+                          </svg>
                         </button>
                         <button
                           onClick={() => removeTask(t.id)}
-                          className="text-red-400 hover:text-red-300 text-xs px-2 py-1 rounded-md hover:bg-red-500/10 transition"
+                          title="حذف"
+                          aria-label="حذف"
+                          className="text-red-400 hover:text-red-300 p-1.5 rounded-md hover:bg-red-500/10 transition"
                         >
-                          حذف
+                          <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M3 6h18" />
+                            <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+                            <path d="M10 11v6" />
+                            <path d="M14 11v6" />
+                          </svg>
                         </button>
                       </div>
                     </li>
@@ -779,3 +856,4 @@ export default function TaskTracker() {
     </div>
   );
 }
+
