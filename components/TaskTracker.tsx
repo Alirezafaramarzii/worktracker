@@ -541,7 +541,6 @@ export default function TaskTracker() {
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
                   dir="ltr"
-                  // className="w-full bg-neutral-800/80 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-center outline-none focus:border-violet-500 transition [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-70"
                   className="w-full bg-neutral-800/80 border border-neutral-700 rounded-lg px-2 py-2 text-sm text-center outline-none focus:border-violet-500 transition [color-scheme:dark] appearance-none"
                 />
               </div>
@@ -556,7 +555,6 @@ export default function TaskTracker() {
                     value={startTime}
                     onChange={(e) => setStartTime(e.target.value)}
                     dir="ltr"
-                    // className="w-full bg-neutral-800/80 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-center outline-none focus:border-violet-500 transition [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-70"
                     className="w-full bg-neutral-800/80 border border-neutral-700 rounded-lg px-1 py-2 text-sm text-center outline-none focus:border-violet-500 transition [color-scheme:dark] appearance-none"
                   />
                 </div>
@@ -569,7 +567,6 @@ export default function TaskTracker() {
                     value={endTime}
                     onChange={(e) => setEndTime(e.target.value)}
                     dir="ltr"
-                    // className="w-full bg-neutral-800/80 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-center outline-none focus:border-violet-500 transition [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-70"
                     className="w-full bg-neutral-800/80 border border-neutral-700 rounded-lg px-1 py-2 text-sm text-center outline-none focus:border-violet-500 transition [color-scheme:dark] appearance-none"
                   />
                 </div>
@@ -675,7 +672,7 @@ export default function TaskTracker() {
                               }))
                             }
                             dir="ltr"
-                            className="w-full bg-neutral-900/80 border border-neutral-700 rounded-lg px-2 py-1.5 text-xs text-center outline-none focus:border-violet-500 transition [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-70"
+                            className="w-full bg-neutral-900/80 border border-neutral-700 rounded-lg px-1 py-1.5 text-xs text-center outline-none focus:border-violet-500 transition [color-scheme:dark] appearance-none"
                           />
                         </div>
                         <div>
@@ -692,7 +689,7 @@ export default function TaskTracker() {
                               }))
                             }
                             dir="ltr"
-                            className="w-full bg-neutral-900/80 border border-neutral-700 rounded-lg px-2 py-1.5 text-xs text-center outline-none focus:border-violet-500 transition [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-70"
+                            className="w-full bg-neutral-900/80 border border-neutral-700 rounded-lg px-1 py-1.5 text-xs text-center outline-none focus:border-violet-500 transition [color-scheme:dark] appearance-none"
                           />
                         </div>
                         <div>
@@ -709,7 +706,7 @@ export default function TaskTracker() {
                               }))
                             }
                             dir="ltr"
-                            className="w-full bg-neutral-900/80 border border-neutral-700 rounded-lg px-2 py-1.5 text-xs text-center outline-none focus:border-violet-500 transition [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-70"
+                            className="w-full bg-neutral-900/80 border border-neutral-700 rounded-lg px-1 py-1.5 text-xs text-center outline-none focus:border-violet-500 transition [color-scheme:dark] appearance-none"
                           />
                         </div>
                       </div>
