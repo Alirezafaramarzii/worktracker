@@ -2,11 +2,22 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
+import JalaliDateField from "@/components/JalaliDateField";
+import {
+  toJalali,
+  todayJalaliStr,
+  currentJalaliMonthKey,
+  jalaliMonthKeyLabel,
+  shiftJalaliMonthKey,
+  isValidJalaliDateStr,
+  formatJalaliStr,
+  displayJalaliStr,
+} from "@/lib/jalali";
 
 type Task = {
   id: string;
   title: string;
-  date: string; // YYYY-MM-DD
+  date: string; // YYYY-MM-DD (شمسی)
   startTime: string; // HH:mm
   endTime: string; // HH:mm
   done: boolean;
@@ -19,11 +30,11 @@ type EditDraft = {
   endTime: string;
 };
 
-const STORAGE_KEY = "worktracker:tasks:v1";
+const STORAGE_KEY = "worktracker:tasks:v2";
 
 // عناوین ستون‌های اکسل - هم برای خروجی و هم برای تشخیص هنگام ورودی استفاده می‌شن
 const COL_TITLE = "عنوان تسک";
-const COL_DATE = "تاریخ (YYYY-MM-DD)";
+const COL_DATE = "تاریخ شمسی (YYYY-MM-DD)";
 const COL_START = "ساعت شروع (HH:mm)";
 const COL_END = "ساعت پایان (HH:mm)";
 const COL_STATUS = "وضعیت";
@@ -54,38 +65,6 @@ function formatDuration(mins: number) {
   return `${h} ساعت و ${m} دقیقه`;
 }
 
-function todayISO() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function currentMonthKey() {
-  return new Date().toISOString().slice(0, 7); // YYYY-MM
-}
-
-const MONTH_NAMES_FA = [
-  "ژانویه",
-  "فوریه",
-  "مارس",
-  "آوریل",
-  "مه",
-  "ژوئن",
-  "ژوئیه",
-  "اوت",
-  "سپتامبر",
-  "اکتبر",
-  "نوامبر",
-  "دسامبر",
-];
-
-function monthLabel(monthKey: string) {
-  const [y, m] = monthKey.split("-").map(Number);
-  return `${MONTH_NAMES_FA[m - 1]} ${y}`;
-}
-
-function isValidDateStr(s: string) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(new Date(s).getTime());
-}
-
 function isValidTimeStr(s: string) {
   return /^\d{1,2}:\d{2}$/.test(s);
 }
@@ -95,23 +74,27 @@ function normalizeTimeStr(s: string) {
   return `${h.padStart(2, "0")}:${m.padStart(2, "0")}`;
 }
 
-// یک مقدار خام سلول اکسل (رشته، عدد سریال اکسل یا Date) رو به رشته YYYY-MM-DD تبدیل می‌کنه
+// یک مقدار خام سلول اکسل (رشته، عدد سریال اکسل یا Date) رو به رشته‌ی شمسی YYYY-MM-DD تبدیل می‌کنه
 function parseExcelDateCell(raw: unknown): string | null {
   if (raw instanceof Date) {
-    return raw.toISOString().slice(0, 10);
+    // تاریخ اکسل همیشه میلادیه؛ به شمسی تبدیل می‌کنیم
+    const { jy, jm, jd } = toJalali(
+      raw.getFullYear(),
+      raw.getMonth() + 1,
+      raw.getDate(),
+    );
+    return formatJalaliStr(jy, jm, jd);
   }
   if (typeof raw === "number") {
-    // عدد سریال تاریخ اکسل
+    // عدد سریال تاریخ اکسل (میلادی)
     const parsed = XLSX.SSF.parse_date_code(raw);
     if (!parsed) return null;
-    const y = parsed.y,
-      m = String(parsed.m).padStart(2, "0"),
-      d = String(parsed.d).padStart(2, "0");
-    return `${y}-${m}-${d}`;
+    const { jy, jm, jd } = toJalali(parsed.y, parsed.m, parsed.d);
+    return formatJalaliStr(jy, jm, jd);
   }
   if (typeof raw === "string") {
     const trimmed = raw.trim();
-    return isValidDateStr(trimmed) ? trimmed : null;
+    return isValidJalaliDateStr(trimmed) ? trimmed : null;
   }
   return null;
 }
@@ -156,11 +139,11 @@ export default function TaskTracker() {
   const [hydrated, setHydrated] = useState(false);
 
   const [title, setTitle] = useState("");
-  const [date, setDate] = useState(todayISO);
+  const [date, setDate] = useState(todayJalaliStr);
   const [startTime, setStartTime] = useState("09:00");
   const [endTime, setEndTime] = useState("17:00");
   const [done, setDone] = useState(true);
-  const [monthKey, setMonthKey] = useState(currentMonthKey);
+  const [monthKey, setMonthKey] = useState(currentJalaliMonthKey);
   const [error, setError] = useState("");
   const [importMessage, setImportMessage] = useState<{
     type: "success" | "error";
@@ -191,7 +174,7 @@ export default function TaskTracker() {
               ? crypto.randomUUID()
               : String(Math.random())),
           title: t.title ?? "",
-          date: t.date ?? todayISO(),
+          date: t.date ?? todayJalaliStr(),
           startTime: t.startTime ?? "09:00",
           endTime: t.endTime ?? "17:00",
           done: t.done ?? true,
@@ -330,11 +313,7 @@ export default function TaskTracker() {
   );
 
   function shiftMonth(delta: number) {
-    const [y, m] = monthKey.split("-").map(Number);
-    const d = new Date(y, m - 1 + delta, 1);
-    setMonthKey(
-      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`,
-    );
+    setMonthKey((prev) => shiftJalaliMonthKey(prev, delta));
   }
 
   function clearAllData() {
@@ -386,7 +365,7 @@ export default function TaskTracker() {
       [
         {
           [COL_TITLE]: "مثال: طراحی صفحه لندینگ",
-          [COL_DATE]: "2026-06-05",
+          [COL_DATE]: "1405-03-15",
           [COL_START]: "09:00",
           [COL_END]: "13:30",
           [COL_STATUS]: "انجام شده",
@@ -536,13 +515,7 @@ export default function TaskTracker() {
                 <label className="text-xs text-neutral-400 block mb-1.5">
                   تاریخ
                 </label>
-                <input
-                  type="date"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  dir="ltr"
-                  className="w-full bg-neutral-800/80 border border-neutral-700 rounded-lg px-2 py-2 text-sm text-center outline-none focus:border-violet-500 transition [color-scheme:dark] appearance-none"
-                />
+                <JalaliDateField value={date} onChange={setDate} />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -613,7 +586,7 @@ export default function TaskTracker() {
                 >
                   {availableMonths.map((mk) => (
                     <option key={mk} value={mk}>
-                      {monthLabel(mk)}
+                      {jalaliMonthKeyLabel(mk)}
                     </option>
                   ))}
                 </select>
@@ -657,24 +630,19 @@ export default function TaskTracker() {
                           className="w-full bg-neutral-900/80 border border-neutral-700 rounded-lg px-3 py-2 text-sm outline-none focus:border-violet-500 transition"
                         />
                       </div>
-                      <div className="grid grid-cols-3 gap-2">
-                        <div>
-                          <label className="text-xs text-neutral-400 block mb-1">
-                            تاریخ
-                          </label>
-                          <input
-                            type="date"
-                            value={editDraft.date}
-                            onChange={(e) =>
-                              setEditDraft((d) => ({
-                                ...d,
-                                date: e.target.value,
-                              }))
-                            }
-                            dir="ltr"
-                            className="w-full bg-neutral-900/80 border border-neutral-700 rounded-lg px-1 py-1.5 text-xs text-center outline-none focus:border-violet-500 transition [color-scheme:dark] appearance-none"
-                          />
-                        </div>
+                      <div>
+                        <label className="text-xs text-neutral-400 block mb-1">
+                          تاریخ
+                        </label>
+                        <JalaliDateField
+                          value={editDraft.date}
+                          onChange={(v) =>
+                            setEditDraft((d) => ({ ...d, date: v }))
+                          }
+                          compact
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
                         <div>
                           <label className="text-xs text-neutral-400 block mb-1">
                             شروع
@@ -748,7 +716,7 @@ export default function TaskTracker() {
                             {t.title}
                           </p>
                           <p className="text-xs text-neutral-400 mt-0.5 break-words">
-                            {t.date} · {t.startTime} تا {t.endTime} ·{" "}
+                            {displayJalaliStr(t.date)} · {t.startTime} تا {t.endTime} ·{" "}
                             {formatDuration(
                               durationMinutes(t.startTime, t.endTime),
                             )}
@@ -821,7 +789,7 @@ export default function TaskTracker() {
 
             <div className="bg-gradient-to-br from-violet-900/40 to-blue-900/30 border border-violet-800/30 rounded-xl p-4 space-y-1">
               <p className="text-xs text-neutral-300">
-                مجموع ساعت {monthLabel(monthKey)}
+                مجموع ساعت {jalaliMonthKeyLabel(monthKey)}
               </p>
               <p className="text-xl font-bold">
                 {formatDuration(monthTotalMinutes)}
@@ -850,7 +818,7 @@ export default function TaskTracker() {
                 disabled={monthTasks.length === 0}
                 className="w-full py-2 rounded-lg bg-neutral-700/70 hover:bg-neutral-700 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium transition"
               >
-                خروجی اکسل {monthLabel(monthKey)}
+                خروجی اکسل {jalaliMonthKeyLabel(monthKey)}
               </button>
 
               <button
